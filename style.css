@@ -787,6 +787,120 @@ dialog::backdrop{background:rgba(16,22,19,.6);backdrop-filter:blur(3px)}
   .intro-line{left:5%;right:5%}
 }
 
+/* Visão geral do estoque na tela inicial */
+.inventory-dashboard{
+  margin:0 0 32px;
+  padding:24px 28px 20px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--paper);
+  box-shadow:var(--shadow);
+}
+.inventory-dashboard-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:18px;
+  color:var(--ink);
+  font:600 14px var(--sans);
+}
+.inventory-dashboard-head small{
+  color:var(--red);
+  font-size:12px;
+  font-weight:600;
+}
+.inventory-metrics{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px 24px;
+  margin-bottom:22px;
+}
+.inventory-metric{
+  display:grid;
+  grid-template-columns:auto 1fr;
+  column-gap:12px;
+  align-items:center;
+  min-width:0;
+  padding:8px 0;
+  border-bottom:1px solid var(--line);
+}
+.inventory-metric-icon{
+  grid-row:1/3;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  color:var(--muted);
+}
+.inventory-metric-icon svg{
+  width:20px;
+  height:20px;
+}
+.inventory-metric-icon-danger,
+.inventory-metric-icon-danger + strong{
+  color:var(--red);
+}
+.inventory-metric strong{
+  font:400 32px/1.1 var(--disp);
+  color:var(--ink);
+}
+.inventory-metric small{
+  margin-top:5px;
+  color:var(--muted);
+  font-size:13px;
+}
+.inventory-attention h2{
+  margin:0 0 8px;
+  color:var(--ink);
+  font:600 18px var(--sans);
+}
+.inventory-attention ul{
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.inventory-attention li,
+.inventory-attention p{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  min-height:42px;
+  margin:0;
+  padding:8px 0;
+  border-bottom:1px solid var(--line);
+  color:var(--ink);
+  font-size:13px;
+}
+.inventory-attention li:last-child{
+  border-bottom:0;
+}
+.inventory-attention li strong{
+  color:var(--red);
+  font-size:12px;
+  white-space:nowrap;
+}
+.inventory-attention p{
+  color:var(--muted);
+}
+
+@media(max-width:600px){
+  .inventory-dashboard{
+    padding:20px 18px 16px;
+  }
+  .inventory-metrics{
+    grid-template-columns:1fr;
+    gap:0;
+  }
+  .inventory-metric{
+    min-height:74px;
+  }
+  .inventory-attention li{
+    align-items:flex-start;
+  }
+}
+
 /* Área principal ocupa toda a largura disponível em telas maiores.
    O layout mobile continua usando o padding e a grade definidos acima. */
 @media(min-width:901px){

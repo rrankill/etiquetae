@@ -63,14 +63,18 @@ const db=(function(){
 })();
 const CATEGORIES={
   roupas:{label:'Registrar',icon:'shirt',groups:{
-    Masculino:['Moda Praia','Cueca','Calça','Camisas Sociais','Básico','Adulto','Body Work','Acessórios do Masculino'],
-    Feminino:['Moda Praia','Moda Íntima','Calça','Básico','Adulto','Body Work','Acessórios do Feminino'],
-    Infantil:['Menino','Menina','Moda Praia','Acessórios do Infantil']}},
+    Masculino:['Moda Masculina'],
+    Feminino:['Moda Feminina'],
+    Infantil:['Moda Infantil']}},
   calcados:{label:'Calçados',icon:'footprints',groups:{
     Masculino:['Masculino'],Feminino:['Feminino'],Infantil:['Infantil']}},
   casa:{label:'Moda Casa',icon:'house',groups:{
     Decoração:['Decoração'],Mesa:['Mesa'],Banho:['Banho']}}
 };
+const MALE_SUBCATEGORIES=['Moda Praia','Cueca','Calça','Camisas Sociais','Básico','Adulto','Body Work','Acessórios'];
+const INFANT_SUBCATEGORIES=['Menino','Menina','Moda Praia','Conjunto','Calça','Básico','Acessórios'];
+const SHOE_SUBCATEGORIES=['Masculino','Feminino','Infantil'];
+const HOME_SUBCATEGORIES=['Decoração','Mesa','Banho'];
 const SIZE={
   'Masculino':[['PP','001'],['P','002'],['M','003'],['G','004'],['GG','005'],['XG','006'],['XXG','007']],
   'Feminino':[['PP','001'],['P','002'],['M','003'],['G','004'],['GG','005']],
@@ -83,6 +87,7 @@ const SIZE={
   'Calçados femininos':Array.from({length:10},(_,i)=>[String(i+33),String(i+1).padStart(3,'0')]),
   'Calçados infantis':Array.from({length:17},(_,i)=>[String(i+20),String(i+1).padStart(3,'0')])
 };
+const FEMALE_SUBCATEGORIES=['Moda Íntima','Moda Praia','Blusa','Calça','Vestido','Saia','Shorts','Conjunto','Casaco','Body Work','Acessórios','Básico','Adulto'];
 let products=[],state={page:'inicio',category:'roupas',group:'Masculino',subcategory:'Cueca',search:'',editing:null};
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LOGIN_KEY='etiquetae_authenticated_v2';
@@ -183,7 +188,7 @@ function startAuthenticatedSession(){
  render();
 }
 async function load(){products=await db.products.toArray();}
-function allGroups(){return [...Object.entries(CATEGORIES).flatMap(([cat,c])=>Object.entries(c.groups).flatMap(([group,subs])=>subs.map(sub=>({cat,group,sub})))),{cat:'roupas',group:'Registro direto',sub:'Registro direto'}];}
+function allGroups(){return [...Object.entries(CATEGORIES).flatMap(([cat,c])=>Object.entries(c.groups).flatMap(([group,subs])=>subs.map(sub=>({cat,group,sub})))), ...MALE_SUBCATEGORIES.map(sub=>({cat:'roupas',group:'Masculino',sub})), ...FEMALE_SUBCATEGORIES.map(sub=>({cat:'roupas',group:'Feminino',sub})), ...INFANT_SUBCATEGORIES.map(sub=>({cat:'roupas',group:'Infantil',sub})), ...SHOE_SUBCATEGORIES.map(sub=>({cat:'calcados',group:sub,sub:`Calçados ${sub}`})), ...HOME_SUBCATEGORIES.map(sub=>({cat:'casa',group:'Geral',sub})),{cat:'roupas',group:'Registro direto',sub:'Registro direto'}];}
 function sizeOptions(cat,group,sub){
   if(cat==='roupas'&&group==='Registro direto')return SIZE.Masculino;
   if(cat==='calcados')return SIZE[group==='Masculino'?'Calçados masculinos':group==='Feminino'?'Calçados femininos':'Calçados infantis'];
@@ -197,6 +202,8 @@ function sizeOptions(cat,group,sub){
 function formSizeOptions(){
   const selected=state.editing?products.find(p=>String(p.id)===String(state.editing)):null;
   if(state.group==='Registro direto'&&selected&&!selected.size)return null;
+  const directSubcategory=$('#directSubcategory')?.value.trim();
+  if(state.category==='calcados'&&directSubcategory)return null;
   return sizeOptions(state.category,state.group,state.subcategory);
 }
 function usesSize(cat,group,sub){return !!sizeOptions(cat,group,sub);}
@@ -208,35 +215,51 @@ function codeInfo(cat,group,sub,base,size,sizes=sizeOptions(cat,group,sub)){
 function head(title,subtitle,crumb='ETIQUETAÊ'){return `<header class="page-head"><div><div class="eyebrow">${crumb}</div><h1>${title}</h1><p class="sub">${subtitle}</p></div></header>`;}
 function directRegistrationCard(featured=false){return `<a class="group-card${featured?' direct-registration-card':''}" href="#cadastro/roupas/Registro%20direto/Registro%20direto"><span class="group-icon">${icon('scan-line')}</span><span class="group-card-copy">${featured?'<span class="direct-action-label">ATALHO DE CADASTRO</span>':''}<strong>Registro direto</strong><small>${featured?'Scanner, tamanhos e quantidades em um só lugar.':'8 dígitos · tamanhos · scanner'}</small></span>${featured?`<span class="direct-action-cta">Acessar cadastro ${icon('arrow-up-right')}</span>`:`<span class="card-arrow">${icon('arrow-up-right')}</span>`}</a>`;}
 function dashboard(){
- const pieces=total(products),n=products.length,cols=['var(--red)','var(--ink)','var(--tan)'];
- const cats=Object.entries(CATEGORIES).map(([k,c],i)=>{const r=products.filter(p=>p.category===k);return{k,label:c.label,qty:total(r),color:cols[i]}});
- const max=Math.max(1,...cats.map(c=>c.qty));let acc=0;
- const arcs=cats.map(c=>{const v=pieces?c.qty/pieces*100:0,s=`<circle cx="21" cy="21" r="15.9155" stroke="${c.color}" stroke-dasharray="${v} ${100-v}" stroke-dashoffset="${-acc}"/>`;acc+=v;return s}).join('');
- const lv=[['Baixo, até 2 peças',products.filter(p=>p.quantity<=2).length,'var(--red)'],['Médio, 3 a 9 peças',products.filter(p=>p.quantity>2&&p.quantity<10).length,'var(--tan)'],['Alto, 10 peças ou mais',products.filter(p=>p.quantity>=10).length,'var(--ink)']];
+ const units=total(products);
+ const lowStock=products.filter(p=>Number(p.quantity||0)<=2).sort((a,b)=>Number(a.quantity||0)-Number(b.quantity||0));
+ const todayStart=new Date();
+ todayStart.setHours(0,0,0,0);
+ const movementsToday=products.filter(p=>Number(p.updatedAt||p.createdAt||0)>=todayStart.getTime()).length;
+ const lowStockRows=lowStock.slice(0,5).map(p=>{
+  const name=[esc(p.subcategory),esc(p.group),p.size?`tamanho ${esc(p.size)}`:''].filter(Boolean).join(' · ');
+  return `<li><span>${name||esc(p.fullCode)}</span><strong>${Number(p.quantity||0).toLocaleString('pt-BR')} ${Number(p.quantity||0)===1?'unidade':'unidades'}</strong></li>`;
+ }).join('');
  const recent=[...products].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
  return `${head('Início','Resumo do estoque salvo neste dispositivo.')}
  <div class="group-grid dashboard-direct">${directRegistrationCard(true)}</div>
- <div class="dash">
- <section class="dash-card wide"><h2>Total de peças controladas</h2><p class="sub">Distribuição por categoria</p>
-  <div class="dash-big">${pieces.toLocaleString('pt-BR')}<small>peças</small></div>
-  <div class="donut-wrap"><svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Peças por categoria"><circle class="track" cx="21" cy="21" r="15.9155"/>${arcs}</svg>
-  <ul class="legend">${cats.map(c=>`<li><i style="background:${c.color}"></i>${c.label}<b>${pieces?Math.round(c.qty/pieces*100):0}% · ${c.qty.toLocaleString('pt-BR')}</b></li>`).join('')}</ul></div></section>
- <section class="dash-card"><h2>Níveis de estoque</h2><p class="sub">Registros por quantidade</p>
-  <div class="dash-big">${n.toLocaleString('pt-BR')}<small>registros</small></div>
-  <div class="level-bar" role="img" aria-label="Níveis de estoque">${lv.map(l=>`<span style="width:${n?l[1]/n*100:0}%;background:${l[2]}"></span>`).join('')}</div>
-  <ul class="legend">${lv.map(l=>`<li><i style="background:${l[2]}"></i>${l[0]}<b>${l[1]}</b></li>`).join('')}</ul></section>
- <section class="dash-card full"><h2>Peças por categoria</h2><p class="sub">Toque em uma coluna para cadastrar produtos.</p>
-  <div class="bars">${cats.map(c=>`<a class="bar-col" href="#${c.k}"><strong>${c.qty.toLocaleString('pt-BR')}</strong><div class="bar-area"><div class="bar" style="height:${Math.max(3,c.qty/max*100)}%;background:${c.color}"></div></div><span>${c.label}</span></a>`).join('')}</div></section>
- </div>
+ <section class="inventory-dashboard" aria-label="Resumo do estoque">
+  <div class="inventory-dashboard-head"><span>Visão geral</span><small>Atualizado agora</small></div>
+  <div class="inventory-metrics">
+   <article class="inventory-metric"><span class="inventory-metric-icon">${icon('box')}</span><strong>${products.length.toLocaleString('pt-BR')}</strong><small>Produtos cadastrados</small></article>
+   <article class="inventory-metric"><span class="inventory-metric-icon">${icon('boxes')}</span><strong>${units.toLocaleString('pt-BR')}</strong><small>Unidades em estoque</small></article>
+   <article class="inventory-metric"><span class="inventory-metric-icon inventory-metric-icon-danger">${icon('triangle-alert')}</span><strong>${lowStock.length.toLocaleString('pt-BR')}</strong><small>Produtos com estoque baixo</small></article>
+   <article class="inventory-metric"><span class="inventory-metric-icon">${icon('trending-up')}</span><strong>${movementsToday.toLocaleString('pt-BR')}</strong><small>Movimentações hoje</small></article>
+  </div>
+  <div class="inventory-attention">
+   <h2>Atenção: estoque baixo</h2>
+   ${lowStockRows?`<ul>${lowStockRows}</ul>`:'<p>Nenhum produto com estoque baixo.</p>'}
+  </div>
+ </section>
  <section class="panel"><h2>Últimos cadastros</h2>${tableMarkup(recent,false)}</section>`;
 }
 function stat(label,value,ico){return `<article class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${icon(ico)}</span></div><strong>${Number(value).toLocaleString('pt-BR')}</strong></article>`;}
 function categoryPage(cat){
  const c=CATEGORIES[cat];if(!c)return dashboard();
- const groups=Object.entries(c.groups).map(([g,subs])=>{const count=products.filter(p=>p.category===cat&&p.group===g).length;return `<a class="group-card" href="#grupo/${cat}/${encodeURIComponent(g)}"><span class="group-icon">${icon(g==='Masculino'?'mars':g==='Feminino'?'venus':g==='Infantil'?'baby':g==='Decoração'?'lamp':g==='Mesa'?'utensils':g==='Banho'?'bath':'layers')}</span><span class="group-card-copy"><strong>${g}</strong><small>${subs.length} subcategorias · ${count} registros</small></span><span class="card-arrow">${icon('arrow-up-right')}</span></a>`}).join('');
+ const groups=Object.entries(c.groups).map(([g,subs])=>{
+  const count=products.filter(p=>p.category===cat&&p.group===g).length;
+  const directClothing=cat==='roupas'&&['Masculino','Feminino','Infantil'].includes(g);
+  const clothingSubcategory=g==='Masculino'?'Moda Masculina':g==='Feminino'?'Moda Feminina':'Moda Infantil';
+  const href=directClothing?`#cadastro/roupas/${encodeURIComponent(g)}/${encodeURIComponent(clothingSubcategory)}`:`#grupo/${cat}/${encodeURIComponent(g)}`;
+  const directDescription=directClothing?'Scanner direto · escolha a subcategoria':`${subs.length} subcategorias · ${count} registros`;
+  return `<a class="group-card" href="${href}"><span class="group-icon">${icon(g==='Masculino'?'mars':g==='Feminino'?'venus':g==='Infantil'?'baby':g==='Decoração'?'lamp':g==='Mesa'?'utensils':g==='Banho'?'bath':'layers')}</span><span class="group-card-copy"><strong>${g}</strong><small>${directDescription}</small></span><span class="card-arrow">${icon(directClothing?'scan-line':'arrow-up-right')}</span></a>`;
+ }).join('');
  const directCard=cat==='roupas'?directRegistrationCard():'';
  const nestedCategories=cat==='roupas'?['calcados','casa']:[];
- const nestedCards=nestedCategories.map(key=>{const nested=CATEGORIES[key];const count=products.filter(p=>p.category===key).length;return `<a class="group-card" href="#${key}"><span class="group-icon">${icon(nested.icon)}</span><span class="group-card-copy"><strong>${nested.label}</strong><small>${Object.keys(nested.groups).length} grupos · ${count} registros</small></span><span class="card-arrow">${icon('arrow-up-right')}</span></a>`}).join('');
+ const nestedCards=nestedCategories.map(key=>{
+  const nested=CATEGORIES[key],count=products.filter(p=>p.category===key).length;
+  const directSubcategory=key==='calcados'?'Calçados':'Moda Casa';
+  return `<a class="group-card" href="#cadastro/${key}/Geral/${encodeURIComponent(directSubcategory)}"><span class="group-icon">${icon(nested.icon)}</span><span class="group-card-copy"><strong>${nested.label}</strong><small>Scanner direto · escolha a subcategoria</small></span><span class="card-arrow">${icon('scan-line')}</span></a>`;
+ }).join('');
  return `${head(c.label,'Selecione um grupo para visualizar as subcategorias e cadastrar produtos.')}<div class="group-grid">${directCard}${groups}${nestedCards}</div>`;
 }
 function subIcon(sub){
@@ -272,16 +295,43 @@ function tableMarkup(rows,actions=true){
 }
 function productPage(cat,group,sub,isHome=false){
  state.category=cat;state.group=group;state.subcategory=sub;
- const matches=products.filter(p=>p.category===cat&&p.group===group&&p.subcategory===sub&&(!state.search||[p.fullCode,p.baseCode,p.size].join(' ').toLowerCase().includes(state.search.toLowerCase()))).sort((a,b)=>b.createdAt-a.createdAt);
  const selected=state.editing?products.find(p=>p.id===state.editing):null;
- const sizes=selected&&group==='Registro direto'&&!selected.size?null:sizeOptions(cat,group,sub),withSize=!!sizes;
+ const directSynthetic=['Moda Masculina','Moda Feminina','Moda Infantil','Calçados','Moda Casa'].includes(sub);
+ const matches=products.filter(p=>{
+  const inContext=sub==='Moda Masculina'?p.category===cat&&p.group==='Masculino':
+   sub==='Moda Feminina'?p.category===cat&&p.group==='Feminino':
+   sub==='Moda Infantil'?p.category===cat&&p.group==='Infantil':
+   sub==='Calçados'||sub==='Moda Casa'?p.category===cat:
+   p.category===cat&&p.group===group&&p.subcategory===sub;
+  return inContext&&(!state.search||[p.fullCode,p.baseCode,p.size].join(' ').toLowerCase().includes(state.search.toLowerCase()));
+ }).sort((a,b)=>b.createdAt-a.createdAt);
+ let sizes=selected&&group==='Registro direto'&&!selected.size?null:sizeOptions(cat,group,sub);
+ if(['Calçados','Moda Casa'].includes(sub))sizes=null;
+ const withSize=!!sizes;
  const activeSize=selected?.size || (sizes?.some(([label])=>label===state.selectedSize)?state.selectedSize:null) || '';
+ const selectedFemaleSubcategory=selected?.subcategory||sub;
+ const femaleSubcategoryField=cat==='roupas'&&group==='Feminino'
+  ?`<div class="field full"><label for="femaleSubcategory">SUBCATEGORIA</label><select id="femaleSubcategory"><option value="">Selecione a subcategoria</option>${FEMALE_SUBCATEGORIES.map(option=>`<option value="${esc(option)}" ${selectedFemaleSubcategory===option?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`
+  :'';
+ let directSubcategoryField='';
+ if(cat==='roupas'&&group==='Masculino'&&sub==='Moda Masculina'){
+  directSubcategoryField=`<div class="field full"><label for="directSubcategory">SUBCATEGORIA</label><select id="directSubcategory"><option value="">Selecione a subcategoria</option>${MALE_SUBCATEGORIES.map(option=>`<option value="${esc(option)}" ${selected?.subcategory===option?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`;
+ }else if(cat==='roupas'&&group==='Infantil'&&sub==='Moda Infantil'){
+  directSubcategoryField=`<div class="field full"><label for="directSubcategory">SUBCATEGORIA</label><select id="directSubcategory"><option value="">Selecione a subcategoria</option>${INFANT_SUBCATEGORIES.map(option=>`<option value="${esc(option)}" ${selected?.subcategory===option?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`;
+ }else if(cat==='calcados'&&sub==='Calçados'){
+  directSubcategoryField=`<div class="field full"><label for="directSubcategory">SUBCATEGORIA</label><select id="directSubcategory"><option value="">Selecione a subcategoria</option>${SHOE_SUBCATEGORIES.map(option=>`<option value="${esc(option)}" ${selected?.group===option?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`;
+ }else if(cat==='casa'&&sub==='Moda Casa'){
+  directSubcategoryField=`<div class="field full"><label for="directSubcategory">SUBCATEGORIA</label><select id="directSubcategory"><option value="">Selecione a subcategoria</option>${HOME_SUBCATEGORIES.map(option=>`<option value="${esc(option)}" ${selected?.subcategory===option?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`;
+ }
  if(sizes)state.selectedSize=activeSize;
- return `${isHome?'':head(sub,'Cadastre e gerencie os códigos desta subcategoria.',`${catLabel(cat).toUpperCase()} / ${group.toUpperCase()}`)}
+ const pageTitle=sub==='Moda Masculina'?'Masculino':sub==='Moda Feminina'?'Moda Feminina':sub==='Moda Infantil'?'Infantil':sub==='Calçados'?'Calçados':sub==='Moda Casa'?'Moda Casa':sub;
+ return `${isHome?'':head(pageTitle,'Cadastre e gerencie os códigos desta subcategoria.',`${catLabel(cat).toUpperCase()} / ${directSynthetic&&group==='Geral'?'':group.toUpperCase()}`)}
  ${isHome?`<section class="hero"><div class="hero-content"><span class="eyebrow"><span class="hero-spark">${icon('sparkles')}</span> GESTÃO INTELIGENTE</span><h2>Seu <em>estoque</em>, em destaque.</h2><p>Organize produtos, códigos e quantidades com tudo à mão para acompanhar cada detalhe.</p><span class="hero-note">${icon('database')} ${products.length} ${products.length===1?'produto registrado':'produtos registrados'} neste dispositivo</span></div><div class="hero-art" aria-hidden="true"><canvas id="hero3d"></canvas><svg class="scr s1" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><path d="M12 62 C30 90 70 92 90 55"/></svg><svg class="scr s2" viewBox="0 0 100 100"><path d="M10 10 L90 90 M90 10 L10 90"/></svg><svg class="scr s3" viewBox="0 0 100 100"><path d="M50 85 C-10 40 25 0 50 28 C75 0 110 40 50 85Z"/></svg></div><div class="hero-sticker" aria-hidden="true">100%<br>ESTOQUE</div></section>`:''}
  <section class="panel"><h2>${selected?'Editar produto':'Adicionar produto'}</h2><div class="form-grid">
  <div class="field"><label for="baseCode">${withSize?'CÓDIGO-BASE (8 DÍGITOS)':'CÓDIGO DO PRODUTO (12 DÍGITOS)'}</label><div class="scan-input-row"><input id="baseCode" inputmode="numeric" maxlength="${withSize?8:12}" placeholder="${withSize?'00000000':'000000000000'}" value="${esc(selected?.baseCode||'')}"><button class="btn scan-launch" type="button" data-action="start-scanner">${icon('scan-line')} <span>Ler números</span></button></div></div>
  <div class="field"><label for="quantity">QUANTIDADE</label><input id="quantity" type="number" min="1" step="1" value="${selected?.quantity||1}"></div>
+ ${femaleSubcategoryField}
+ ${directSubcategoryField}
  ${withSize?`<div class="field full"><label>TAMANHO</label><div class="size-list" role="group" aria-label="Selecione o tamanho">${sizes.map(([label,id])=>`<button type="button" class="size-btn ${activeSize===label?'selected':''}" data-size="${esc(label)}" aria-pressed="${activeSize===label}">${esc(label)}<small>${id}</small></button>`).join('')}</div></div>`:''}
  <div class="field full"><label>PRÉVIA DO CÓDIGO COMPLETO</label><div class="preview" id="codePreview">—</div></div></div>
  <div class="btn-row"><button class="btn" data-action="${selected?'save-edit':'add'}">${icon(selected?'save':'plus')} ${selected?'Salvar alterações':'Adicionar produto'}</button>${selected?'<button class="btn secondary" data-action="cancel-edit">Cancelar</button>':''}</div>
@@ -295,7 +345,7 @@ function reports(){
  <div class="field"><label>CATEGORIA</label><select id="filterCategory"><option value="">Todas</option>${Object.entries(CATEGORIES).map(([k,c])=>`<option value="${k}">${c.label}</option>`).join('')}</select></div>
  <div class="field"><label>GRUPO</label><select id="filterGroup"><option value="">Todos</option>${[...new Set(allGroups().map(x=>x.group))].map(g=>`<option>${g}</option>`).join('')}</select></div>
  <div class="field"><label>SUBCATEGORIA</label><select id="filterSub"><option value="">Todas</option>${[...new Set(allGroups().map(x=>x.sub))].map(s=>`<option>${s}</option>`).join('')}</select></div>
- </div><div class="btn-row"><button class="btn" data-action="export" data-format="csv">${icon('file-down')} CSV</button><button class="btn" data-action="export" data-format="xlsx">${icon('file-spreadsheet')} Excel (XLSX)</button><button class="btn" data-action="export" data-format="pdf">${icon('file-text')} PDF</button><button class="btn secondary" data-action="export" data-format="json">${icon('database')} Backup JSON</button></div></section>
+ </div><div class="btn-row"><button class="btn" data-action="export" data-format="xlsx">${icon('file-spreadsheet')} Excel (XLSX)</button><button class="btn" data-action="export" data-format="pdf">${icon('file-text')} PDF</button></div></section>
  <section class="panel"><div class="toolbar"><h2 style="margin:0">Prévia dos registros</h2><span class="hint" id="reportCount">${rows.length} registros · ${total(rows)} peças</span></div><div id="reportTable">${tableMarkup(rows,false)}</div></section>
  <section class="panel danger-zone"><h2>Zona de segurança</h2><p class="sub">A ação abaixo apaga todos os produtos salvos neste dispositivo. Essa operação não pode ser desfeita.</p><div class="btn-row"><button class="btn danger" data-action="clear-all">${icon('trash-2')} Limpar tudo</button></div></section>
  <p class="hint">Os dados permanecem apenas neste navegador/dispositivo. Para transferi-los, gere um backup JSON ou exporte uma planilha.</p>`;
@@ -409,16 +459,28 @@ function getForm(){
  const base=$('#baseCode')?.value.trim()||'',qty=Number($('#quantity')?.value||1),sizes=formSizeOptions();
  if(!Number.isInteger(qty)||qty<1)return {error:'A quantidade deve ser um número inteiro maior que zero.'};
  const chosenSize=sizes?.some(([label])=>label===state.selectedSize)?state.selectedSize:null;
- const info=codeInfo(state.category,state.group,state.subcategory,base,chosenSize,sizes);
+ let productGroup=state.group,productSubcategory=state.subcategory;
+ const femaleSubcategory=$('#femaleSubcategory')?.value.trim();
+ const directSubcategory=$('#directSubcategory')?.value.trim();
+ if(state.category==='roupas'&&state.group==='Feminino'&&!femaleSubcategory)return {error:'Selecione a subcategoria do produto feminino.'};
+ if(state.category==='roupas'&&['Masculino','Infantil'].includes(state.group)&&['Moda Masculina','Moda Infantil'].includes(state.subcategory)&&!directSubcategory)return {error:'Selecione a subcategoria do produto.'};
+ if(['calcados','casa'].includes(state.category)&&['Calçados','Moda Casa'].includes(state.subcategory)&&!directSubcategory)return {error:'Selecione a subcategoria do produto.'};
+ if(femaleSubcategory)productSubcategory=femaleSubcategory;
+ if(directSubcategory){
+  productSubcategory=directSubcategory;
+  if(state.category==='calcados'){productGroup=directSubcategory;productSubcategory=`Calçados ${directSubcategory}`;}
+  if(state.category==='casa')productSubcategory=directSubcategory;
+ }
+ const info=codeInfo(state.category,productGroup,productSubcategory,base,chosenSize,sizes);
  if(info.error)return info;
- return {...info,quantity:qty,category:state.category,group:state.group,subcategory:state.subcategory};
+ return {...info,quantity:qty,category:state.category,group:productGroup,subcategory:productSubcategory};
 }
 async function addProduct(){
  try{
  const data=getForm();if(data.error)return toast(data.error,true);
  const duplicate=products.find(p=>p.category===data.category&&p.group===data.group&&p.subcategory===data.subcategory&&p.fullCode===data.fullCode);
- if(duplicate){const yes=await showModal('Produto já cadastrado',`O código <b>${esc(data.fullCode)}</b> já existe com ${duplicate.quantity} unidade(s). Deseja somar ${data.quantity} à quantidade existente?`,'Somar quantidade');if(!yes)return;await db.products.update(duplicate.id,{quantity:duplicate.quantity+data.quantity});}
- else await db.products.add({id:(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():(String(Date.now())+'-'+Math.random().toString(16).slice(2)),...data,createdAt:Date.now()});
+ if(duplicate){const yes=await showModal('Produto já cadastrado',`O código <b>${esc(data.fullCode)}</b> já existe com ${duplicate.quantity} unidade(s). Deseja somar ${data.quantity} à quantidade existente?`,'Somar quantidade');if(!yes)return;await db.products.update(duplicate.id,{quantity:duplicate.quantity+data.quantity,updatedAt:Date.now()});}
+ else await db.products.add({id:(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():(String(Date.now())+'-'+Math.random().toString(16).slice(2)),...data,createdAt:Date.now(),updatedAt:Date.now()});
  await load();state.selectedSize=undefined;render();toast(duplicate?'Quantidade atualizada!':'Código registrado com sucesso!');
  }catch(err){console.error(err);toast('Não foi possível registrar. Verifique o armazenamento do navegador e tente novamente.',true);}
 }
@@ -427,7 +489,7 @@ async function saveEdit(){
  const data=getForm();if(data.error)return toast(data.error,true);
  const id=state.editing;const duplicate=products.find(p=>p.id!==id&&p.category===data.category&&p.group===data.group&&p.subcategory===data.subcategory&&p.fullCode===data.fullCode);
  if(duplicate)return toast('Este código já existe nesta subcategoria. Edite o registro existente.',true);
- await db.products.update(id,data);state.editing=null;await load();render();toast('Produto atualizado!');
+ await db.products.update(id,{...data,updatedAt:Date.now()});state.editing=null;await load();render();toast('Produto atualizado!');
  }catch(err){console.error(err);toast('Não foi possível atualizar o registro.',true);}
 }
 async function deleteProduct(id){
@@ -446,7 +508,40 @@ function exportFile(format){
  const date=new Date().toLocaleString('pt-BR'),stem='etiquetae-'+new Date().toISOString().slice(0,10);
  if(format==='json'){download(new Blob([JSON.stringify({app:'Etiquetaê',generatedAt:date,products:rows},null,2)],{type:'application/json'}),stem+'-backup.json');return;}
  if(format==='csv'){const keys=Object.keys(data[0]);const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=['Relatório Etiquetaê',`Gerado em: ${date}`,keys.map(cell).join(';'),...data.map(r=>keys.map(k=>cell(r[k])).join(';'))].join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),stem+'.csv');return;}
- if(format==='xlsx'){if(!window.XLSX)return toast('Biblioteca Excel indisponível. Verifique sua conexão.',true);const ws=XLSX.utils.json_to_sheet([{'Relatório':'Etiquetaê','Gerado em':date},...data]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Produtos');XLSX.writeFile(wb,stem+'.xlsx');return;}
+ if(format==='xlsx'){
+  if(!window.XLSX)return toast('Biblioteca Excel indisponível. Verifique sua conexão.',true);
+  const headers=['Categoria','Grupo','Subcategoria','Código principal','Tamanho','Identificador','Código completo','Quantidade'];
+  const sheetRows=[
+   ['Relatório Etiquetaê'],
+   [`Gerado em: ${date}`],
+   [`${rows.length} registros · ${total(rows)} peças`],
+   [],
+   headers,
+   ...rows.map(p=>[
+    catLabel(p.category),
+    p.group||'',
+    p.subcategory||'',
+    p.baseCode||'',
+    p.size||'',
+    p.sizeId||'',
+    p.fullCode||'',
+    Number(p.quantity||0)
+   ])
+  ];
+  const ws=XLSX.utils.aoa_to_sheet(sheetRows);
+  ws['!cols']=[
+   {wch:18},{wch:18},{wch:22},{wch:20},{wch:14},{wch:16},{wch:20},{wch:12}
+  ];
+  ws['!autofilter']={ref:`A5:H${sheetRows.length}`};
+  ws['!freeze']={xSplit:0,ySplit:5,topLeftCell:'A6',activePane:'bottomLeft',state:'frozen'};
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:7}},{s:{r:1,c:0},e:{r:1,c:7}},{s:{r:2,c:0},e:{r:2,c:7}}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Produtos');
+  const buffer=XLSX.write(wb,{bookType:'xlsx',type:'array',compression:true});
+  download(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),stem+'.xlsx');
+  toast('Planilha Excel organizada baixada com sucesso.');
+  return;
+ }
  if(format==='pdf'){if(!window.jspdf?.jsPDF)return toast('Biblioteca PDF indisponível. Verifique sua conexão.',true);const doc=new jspdf.jsPDF({orientation:'landscape'});doc.setFontSize(16);doc.text('Relatório Etiquetaê',14,15);doc.setFontSize(9);doc.text(`Gerado em: ${date} · ${rows.length} registros · ${total(rows)} peças`,14,22);doc.autoTable({startY:29,head:[Object.keys(data[0])],body:data.map(r=>Object.values(r).map(String)),styles:{fontSize:7},headStyles:{fillColor:[16,59,53]}});doc.save(stem+'.pdf');}
 }
 $('#navigation').addEventListener('click',closeMobileMenu);
@@ -633,9 +728,19 @@ $('#scannerImageInput').addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
  if(e.target.id==='baseCode'){e.target.value=e.target.value.replace(/\D/g,'').slice(0,formSizeOptions()?8:12);updatePreview();}
- if(e.target.id==='productSearch'){state.search=e.target.value;const p=products.filter(x=>x.category===state.category&&x.group===state.group&&x.subcategory===state.subcategory&&(!state.search||[x.fullCode,x.baseCode,x.size].join(' ').toLowerCase().includes(state.search.toLowerCase()))).sort((a,b)=>b.createdAt-a.createdAt);$('#productTable').innerHTML=tableMarkup(p);refreshIcons();}
+ if(e.target.id==='productSearch'){state.search=e.target.value;const p=products.filter(x=>{
+  const inContext=state.subcategory==='Moda Masculina'?x.category===state.category&&x.group==='Masculino':
+   state.subcategory==='Moda Feminina'?x.category===state.category&&x.group==='Feminino':
+   state.subcategory==='Moda Infantil'?x.category===state.category&&x.group==='Infantil':
+   state.subcategory==='Calçados'||state.subcategory==='Moda Casa'?x.category===state.category:
+   x.category===state.category&&x.group===state.group&&x.subcategory===state.subcategory;
+  return inContext&&(!state.search||[x.fullCode,x.baseCode,x.size].join(' ').toLowerCase().includes(state.search.toLowerCase()));
+ }).sort((a,b)=>b.createdAt-a.createdAt);$('#productTable').innerHTML=tableMarkup(p);refreshIcons();}
 });
-document.addEventListener('change',e=>{if(['filterCategory','filterGroup','filterSub'].includes(e.target.id)){const rows=filteredReport();$('#reportTable').innerHTML=tableMarkup(rows,false);$('#reportCount').textContent=`${rows.length} registros · ${total(rows)} peças`;refreshIcons();}});
+document.addEventListener('change',e=>{
+ if(['filterCategory','filterGroup','filterSub'].includes(e.target.id)){const rows=filteredReport();$('#reportTable').innerHTML=tableMarkup(rows,false);$('#reportCount').textContent=`${rows.length} registros · ${total(rows)} peças`;refreshIcons();}
+ if(e.target.id==='directSubcategory'){state.selectedSize=undefined;updatePreview();}
+});
 
 /* Scanner OCR: lê somente sequências numéricas impressas na etiqueta. */
 let scannerStream=null,scannerWorker=null,scannerWorkerPromise=null,scannerLoop=null,scannerBusy=false,scannerTorch=false,scannerImageUrl=null;
